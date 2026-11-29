@@ -19,7 +19,7 @@ const SHORTCUTS: [string, string[]][] = [
   ["Full screen", ["F"]],
   ["Mute", ["M"]],
   ["Search sounds", ["/"]],
-  ["Switch tabs", ["1", "2", "3", "4"]],
+  ["Switch tabs", ["1", "2", "3", "4", "5"]],
 ];
 const PERKS = [
   { icon: Heart, label: "Favorites" },
