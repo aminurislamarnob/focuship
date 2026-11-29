@@ -1,6 +1,6 @@
 "use client";
 
-import { Expand, LayoutGrid, LogIn, Scan, Share, SlidersVertical, Timer, UserRound } from "lucide-react";
+import { Expand, LayoutGrid, LogIn, NotebookPen, Scan, Share, SlidersVertical, Timer, UserRound } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
@@ -8,11 +8,13 @@ import { SOUND_BY_ID } from "@/lib/catalog";
 import type { PageIntent } from "@/lib/pages";
 import { startPwa } from "@/lib/pwa";
 import { actions, matchPreset, mixName, useFocus, type Tab } from "@/lib/store";
+import { notesActions } from "@/lib/notes";
 import { CLOUD_ENABLED } from "@/lib/focuship-api";
 import { FocusMode, useClock } from "./FocusMode";
 import { Logo } from "./Logo";
 import { MixSheet } from "./MixSheet";
 import { MixView } from "./MixView";
+import { NotesProjects, NotesView } from "./NotesView";
 import { SoundSearch, SoundsView, focusSoundSearch, type SoundGuide } from "./SoundsView";
 import { TimerView, formatClock, useTimerClock } from "./TimerView";
 import { Eq, IconButton, PauseIcon, PlayIcon, PresetArt, SwapText, cx } from "./ui";
@@ -22,6 +24,7 @@ const TABS: { id: Tab; label: string; title: string; icon: typeof Timer; href?: 
   { id: "mix", label: "Mix", title: "Focuship", icon: SlidersVertical, href: "/" },
   { id: "sounds", label: "Sounds", title: "Sounds", icon: LayoutGrid, href: "/sounds" },
   { id: "timer", label: "Timer", title: "Timer", icon: Timer, href: "/timer" },
+  { id: "notes", label: "Notes", title: "Notes", icon: NotebookPen, href: "/notes" },
   { id: "you", label: "You", title: "You", icon: UserRound, href: "/about" },
 ];
 
@@ -60,6 +63,7 @@ export function FocusShell({ heading, intro, intent, nav, guides = [], children,
   useEffect(() => {
     actions.visit(intent);
     startPwa();
+    notesActions.hydrate();
   }, [intent]);
 
   useEffect(() => {
@@ -108,7 +112,7 @@ export function FocusShell({ heading, intro, intent, nav, guides = [], children,
         e.preventDefault();
         focusSoundSearch("/sounds");
         go("sounds");
-      } else if (["1", "2", "3", "4"].includes(e.key) && !focusOpen) {
+      } else if (["1", "2", "3", "4", "5"].includes(e.key) && !focusOpen) {
         go(TABS[Number(e.key) - 1].id);
       }
     };
@@ -144,7 +148,8 @@ export function FocusShell({ heading, intro, intent, nav, guides = [], children,
         </header>
 
         <main className="no-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-contain">
-          <div className="mx-auto w-full max-w-[1180px] px-5 pt-4 md:px-8 md:pt-7">
+          {/* Notes fills the height (its timeline scrolls inside, the composer stays in view); the other views scroll the page. */}
+          <div className={cx("mx-auto w-full max-w-[1180px] px-5 pt-4 md:px-8 md:pt-7", tab === "notes" && "flex h-full flex-col pb-3 max-md:px-3 max-md:pt-2 md:pb-4")}>
             {tab ? (
               <>
                 <PageHeading
@@ -156,7 +161,7 @@ export function FocusShell({ heading, intro, intent, nav, guides = [], children,
                   search={<SoundSearch query={query} onQuery={setQuery} className="md:w-80" />}
                 />
                 {/* The views show saved state (your mix, timer, account); they wait for it so the prerendered defaults never flash. */}
-                <div className="await-state" data-ready={hydrated || undefined}>
+                <div className={cx("await-state", tab === "notes" && "flex min-h-0 flex-1 flex-col")} data-ready={hydrated || undefined}>
                   <div hidden={tab !== "mix"} className="view-in">
                     <MixView
                       onOpenSheet={openSheet}
@@ -170,6 +175,9 @@ export function FocusShell({ heading, intro, intent, nav, guides = [], children,
                   </div>
                   <div hidden={tab !== "timer"} className="view-in">
                     <TimerView onMix={() => actions.setTab("mix")} />
+                  </div>
+                  <div hidden={tab !== "notes"} className="view-in min-h-0 flex-1">
+                    <NotesView />
                   </div>
                   <div hidden={tab !== "you"} className="view-in">
                     <YouView nav={nav} />
@@ -241,7 +249,7 @@ function PageHeading({ tab, heading, intro, onOpenFocus, onOpenSheet, search }: 
     );
   }
   return (
-    <header className={cx("flex flex-col gap-5 pt-2 md:flex-row md:flex-wrap md:items-end md:justify-between md:pt-0", tab === "you" && "sr-only")}>
+    <header className={cx("flex flex-col gap-5 pt-2 md:flex-row md:flex-wrap md:items-end md:justify-between md:pt-0", (tab === "you" || tab === "notes") && "sr-only")}>
       <div className="flex max-w-xl flex-col gap-2">
         <h1 className="text-[1.75rem] leading-[1.12] font-semibold tracking-[-0.035em] text-balance md:text-[2.25rem] md:leading-[1.08] md:tracking-[-0.04em]">
           {heading}
@@ -290,6 +298,7 @@ function Sidebar({ tab, nav, onOpenFocus }: { tab: Tab | null; nav?: ReactNode; 
         ))}
       </nav>
       <div className="no-scrollbar mt-0.5 flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-[18px] pb-6">
+        {tab === "notes" && <NotesProjects />}
         {nav}
         <nav aria-label="More" className="flex flex-col gap-0.5">
           <button type="button" onClick={onOpenFocus} className={link}>
@@ -326,7 +335,7 @@ function TabBar({ tab, onGo }: { tab: Tab | null; onGo(tab: Tab): void }) {
   const user = useFocus((s) => s.account.user);
   return (
     <nav aria-label="Tabs" className="mt-2 mb-[max(0px,calc(26px-env(safe-area-inset-bottom)))] md:hidden">
-      <div className="grid grid-cols-4 rounded-[26px] border border-[#232323] bg-surface p-1.5">
+      <div className="grid grid-cols-5 rounded-[26px] border border-[#232323] bg-surface p-1.5">
         {TABS.map(({ id, label, icon: Icon, href }) => {
           const active = tab === id;
           // Signed in, the You tab shows your avatar, ringed when it is the current tab.

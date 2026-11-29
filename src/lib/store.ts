@@ -79,7 +79,7 @@ export interface FocusState {
   settingsUpdatedAt: number;
 }
 
-export type Tab = "mix" | "sounds" | "timer" | "you";
+export type Tab = "mix" | "sounds" | "timer" | "you" | "notes";
 
 const STORAGE_KEY = "focuship:v1";
 /**
@@ -492,7 +492,7 @@ export const actions = {
     const preset = PRESETS.find((p) => p.id === url.searchParams.get("preset"));
     const sharedPresetId = url.searchParams.get("p");
     const wantedTab = url.searchParams.get("tab");
-    const tab: Tab = wantedTab === "sounds" || wantedTab === "timer" ? wantedTab : (intent?.tab ?? "mix");
+    const tab: Tab = wantedTab === "sounds" || wantedTab === "timer" || wantedTab === "notes" ? wantedTab : (intent?.tab ?? "mix");
     let layers: Layers = saved.layers ?? {};
     if (shared) layers = decodeMix(shared);
     else if (preset) layers = { ...preset.layers };
